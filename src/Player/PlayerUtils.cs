@@ -35,11 +35,14 @@ namespace SharpTimer
             if (topEnabled) player.PrintToChat($" {Localizer["prefix"]} !top (css_top) - Lists top 10 records on this map");
             if (topEnabled && bonusRespawnPoses.Count != 0) player.PrintToChat($" {Localizer["prefix"]} !topbonus <#> (css_topbonus) - Lists top 10 records of a bonus");
             if (rankEnabled) player.PrintToChat($" {Localizer["prefix"]} !rank (css_rank) - Shows your current rank and pb");
+            player.PrintToChat($" {Localizer["prefix"]} !times (css_times) - Track another player's live run time");
             if (globalRanksEnabled) player.PrintToChat($" {Localizer["prefix"]} !points (css_points) - Prints top 10 points");
             if (goToEnabled) player.PrintToChat($" {Localizer["prefix"]} !goto <name> (css_goto) - Teleports you to a player");
             if (stageTriggerPoses.Count != 0) player.PrintToChat($" {Localizer["prefix"]} !stage <#> (css_stage) - Teleports you to a stage");
             player.PrintToChat($" {Localizer["prefix"]} !sounds (css_sounds) - Toggle timer sounds!");
             player.PrintToChat($" {Localizer["prefix"]} !hud (css_hud) - Toggle timer hud!");
+            player.PrintToChat($" {Localizer["prefix"]} !more (css_more) - Toggle the expanded timer hud");
+            player.PrintToChat($" {Localizer["prefix"]} !morecolor <p> <s> <t> - Set expanded hud colors");
             player.PrintToChat($" {Localizer["prefix"]} !keys (css_keys) - Toggle hud keys!");
             player.PrintToChat($" {Localizer["prefix"]} !fov <0-140> (css_fov) - Change your field of view!");
 

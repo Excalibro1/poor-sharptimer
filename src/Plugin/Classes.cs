@@ -156,6 +156,11 @@ namespace SharpTimer
         public bool BindsDisabled { get; set; }
         public bool HideJumpStats { get; set; }
         public int PlayerFov { get; set; }
+        public bool ShowMoreHud { get; set; }
+        public string? MoreHudPrimaryColor { get; set; }
+        public string? MoreHudSecondaryColor { get; set; }
+        public string? MoreHudTertiaryColor { get; set; }
+        public int TrackedTimeTargetSlot { get; set; } = -1;
         public int TimesConnected { get; set; }
         public int TicksSinceLastCmd { get; set; }
         public int TicksSinceLastRankUpdate { get; set; }

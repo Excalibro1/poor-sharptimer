@@ -13,7 +13,6 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-using System.Runtime.InteropServices;
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Modules.Memory;
@@ -24,21 +23,18 @@ namespace SharpTimer
 {
     public partial class SharpTimer
     {
+        private bool damageHookRegistered;
+
         public void DamageHook()
         {
             try
             {
                 SharpTimerDebug("Init Damage hook...");
-                if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
-                {
-                    SharpTimerDebug("Trying to register Linux Damage hook...");
-                    VirtualFunctions.CBaseEntity_TakeDamageOldFunc.Hook(this.OnTakeDamage, HookMode.Pre);
-                }
-                else
-                {
-                    SharpTimerDebug("Trying to register Windows Damage hook...");
-                    RegisterEventHandler<EventPlayerHurt>(OnPlayerHurt, HookMode.Pre);
-                }
+                if (damageHookRegistered) return;
+
+                SharpTimerDebug("Registering EventPlayerHurt damage hook...");
+                RegisterEventHandler<EventPlayerHurt>(OnPlayerHurt, HookMode.Pre);
+                damageHookRegistered = true;
             }
             catch (Exception ex)
             {
@@ -53,10 +49,10 @@ namespace SharpTimer
         {
             try
             {
-                if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
-                {
-                    VirtualFunctions.CBaseEntity_TakeDamageOldFunc.Unhook(OnTakeDamage, HookMode.Pre);
-                }
+                if (!damageHookRegistered) return;
+
+                DeregisterEventHandler<EventPlayerHurt>(OnPlayerHurt, HookMode.Pre);
+                damageHookRegistered = false;
             }
             catch (Exception ex)
             {

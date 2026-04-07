@@ -24,11 +24,14 @@ using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
 using Vector = CounterStrikeSharp.API.Modules.Utils.Vector;
 using CounterStrikeSharp.API.Modules.Entities;
+using System.Reflection;
 
 namespace SharpTimer
 {
     public partial class SharpTimer
     {
+        private readonly Dictionary<Type, PropertyInfo?> pawnEyeAnglePropertyCache = [];
+
         public async Task<(bool IsLatest, string LatestVersion)> IsLatestVersion()
         {
             try
@@ -234,6 +237,49 @@ namespace SharpTimer
         public void SharpTimerConPrint(string msg)
         {
             Logger.LogInformation($"\u001b[36m[SharpTimer] \u001b[37m{msg}");
+        }
+
+        private QAngle GetPawnEyeAngles(CCSPlayerPawnBase? pawn)
+        {
+            if (pawn == null)
+                return new QAngle(0, 0, 0);
+
+            try
+            {
+                var pawnType = pawn.GetType();
+                if (!pawnEyeAnglePropertyCache.TryGetValue(pawnType, out var eyeAngleProperty))
+                {
+                    eyeAngleProperty = ResolvePawnEyeAngleProperty(pawnType);
+                    pawnEyeAnglePropertyCache[pawnType] = eyeAngleProperty;
+                }
+
+                if (eyeAngleProperty?.GetValue(pawn) is QAngle eyeAngles)
+                    return eyeAngles;
+            }
+            catch (Exception ex)
+            {
+                SharpTimerDebug($"Failed to read pawn eye angles: {ex.Message}");
+            }
+
+            return new QAngle(0, 0, 0);
+        }
+
+        private static PropertyInfo? ResolvePawnEyeAngleProperty(Type pawnType)
+        {
+            const BindingFlags bindingFlags = BindingFlags.Instance | BindingFlags.Public;
+
+            foreach (var propertyName in new[] { "EyeAngles", "V_angle", "v_angle" })
+            {
+                var property = pawnType.GetProperty(propertyName, bindingFlags);
+                if (property != null && property.PropertyType == typeof(QAngle))
+                    return property;
+            }
+
+            return pawnType
+                .GetProperties(bindingFlags)
+                .FirstOrDefault(property =>
+                    property.PropertyType == typeof(QAngle) &&
+                    property.Name.Contains("angle", StringComparison.OrdinalIgnoreCase));
         }
 
         public static string FormatTime(int ticks)

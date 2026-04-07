@@ -22,6 +22,27 @@ namespace SharpTimer
 {
     public partial class SharpTimer
     {
+        private string GetMoreHudPrimaryColor(PlayerTimerInfo playerTimer)
+        {
+            return string.IsNullOrWhiteSpace(playerTimer.MoreHudPrimaryColor)
+                ? primaryHUDcolor
+                : playerTimer.MoreHudPrimaryColor;
+        }
+
+        private string GetMoreHudSecondaryColor(PlayerTimerInfo playerTimer)
+        {
+            return string.IsNullOrWhiteSpace(playerTimer.MoreHudSecondaryColor)
+                ? secondaryHUDcolor
+                : playerTimer.MoreHudSecondaryColor;
+        }
+
+        private string GetMoreHudTertiaryColor(PlayerTimerInfo playerTimer)
+        {
+            return string.IsNullOrWhiteSpace(playerTimer.MoreHudTertiaryColor)
+                ? tertiaryHUDcolor
+                : playerTimer.MoreHudTertiaryColor;
+        }
+
         public void PlayerOnTick()
         {
             try
@@ -86,17 +107,29 @@ namespace SharpTimer
                         string formattedPlayerPre = Math.Round(ParseVector(playerTimer.PreSpeed ?? "0 0 0").Length2D()).ToString("000");
                         string playerTime = FormatTime(timerTicks);
                         string playerBonusTime = FormatTime(playerTimer.BonusTimerTicks);
+                        bool showMoreHud = playerTimer.ShowMoreHud;
+                        string moreHudPrimaryColor = GetMoreHudPrimaryColor(playerTimer);
+                        string moreHudSecondaryColor = GetMoreHudSecondaryColor(playerTimer);
+                        string moreHudTertiaryColor = GetMoreHudTertiaryColor(playerTimer);
+                        string compactTimerLine = BuildCompactTimerTextPlain(
+                            isBonusTimerRunning ? playerBonusTime : isTimerRunning ? playerTime : FormatTime(0),
+                            GetCompactRunProgress(playerTimer),
+                            formattedPlayerVel);
                         string timerLine = isBonusTimerRunning
-                                            ? $" <font class='fontSize-s stratum-bold-italic' color='{tertiaryHUDcolor}'>Bonus #{playerTimer.BonusStage} Timer:</font> <font class='fontSize-l horizontal-center' color='{primaryHUDcolor}'>{playerBonusTime}</font> <br>"
+                                            ? showMoreHud
+                                                ? $" <font class='fontSize-s stratum-bold-italic' color='{moreHudTertiaryColor}'>Bonus #{playerTimer.BonusStage} Timer:</font> <font class='fontSize-l horizontal-center' color='{moreHudPrimaryColor}'>{playerBonusTime}</font> <br>"
+                                                : string.Empty
                                             : isTimerRunning
-                                                ? $" <font class='fontSize-s stratum-bold-italic' color='{tertiaryHUDcolor}'>Timer: </font><font class='fontSize-l horizontal-center' color='{primaryHUDcolor}'>{playerTime}</font> <font color='gray' class='fontSize-s stratum-bold-italic'>({GetPlayerPlacement(player)})</font>{((playerTimer.CurrentMapStage != 0 && useStageTriggers == true) ? $" <font color='gray' class='fontSize-s stratum-bold-italic'> {playerTimer.CurrentMapStage}/{stageTriggerCount}</font>" : "")} <br>"
+                                                ? showMoreHud
+                                                    ? $" <font class='fontSize-s stratum-bold-italic' color='{moreHudTertiaryColor}'>Timer: </font><font class='fontSize-l horizontal-center' color='{moreHudPrimaryColor}'>{playerTime}</font> <font color='gray' class='fontSize-s stratum-bold-italic'>({GetPlayerPlacement(player)})</font>{((playerTimer.CurrentMapStage != 0 && useStageTriggers == true) ? $" <font color='gray' class='fontSize-s stratum-bold-italic'> {playerTimer.CurrentMapStage}/{stageTriggerCount}</font>" : "")} <br>"
+                                                    : string.Empty
                                                 : playerTimer.IsReplaying
                                                     ? $" <font class='horizontal-center' color='red'>◉ REPLAY {FormatTime(playerReplays[playerSlot].CurrentPlaybackFrame)}</font> <br>"
                                                     : "";
 
-                        string veloLine = $" {(playerTimer.IsTester ? playerTimer.TesterSmolGif : "")}<font class='fontSize-s stratum-bold-italic' color='{tertiaryHUDcolor}'>Speed:</font> {(playerTimer.IsReplaying ? "<font class=''" : "<font class='fontSize-l horizontal-center'")} color='{playerVelColor}'>{formattedPlayerVel}</font> <font class='fontSize-s stratum-bold-italic' color='gray'>({formattedPlayerPre})</font>{(playerTimer.IsTester ? playerTimer.TesterSmolGif : "")} <br>";
+                        string veloLine = $" {(playerTimer.IsTester ? playerTimer.TesterSmolGif : "")}<font class='fontSize-s stratum-bold-italic' color='{moreHudTertiaryColor}'>Speed:</font> {(playerTimer.IsReplaying ? "<font class=''" : "<font class='fontSize-l horizontal-center'")} color='{playerVelColor}'>{formattedPlayerVel}</font> <font class='fontSize-s stratum-bold-italic' color='gray'>({formattedPlayerPre})</font>{(playerTimer.IsTester ? playerTimer.TesterSmolGif : "")} <br>";
 
-                        string syncLine = $"<font class='fontSize-s stratum-bold-italic' color='{tertiaryHUDcolor}'>Sync:</font> <font class='fontSize-l horizontal-center color='{secondaryHUDcolor}'>{playerTimer.Sync}%</font> <br>";
+                        string syncLine = $"<font class='fontSize-s stratum-bold-italic' color='{moreHudTertiaryColor}'>Sync:</font> <font class='fontSize-l horizontal-center color='{moreHudSecondaryColor}'>{playerTimer.Sync}%</font> <br>";
 
                         string infoLine = "";
                         if (playerTimer.CurrentZoneInfo.InBonusStartZone)
@@ -108,33 +141,37 @@ namespace SharpTimer
                             infoLine = GetMainMapInfoLine(playerTimer);
                         }
 
-                        string keysLineNoHtml = $"{(hudEnabled ? "<br>" : "")}<font class='fontSize-ml stratum-light-mono' color='{tertiaryHUDcolor}'>{((playerButtons & PlayerButtons.Moveleft) != 0 ? "A" : "_")} " +
+                        string keysLineNoHtml = $"{(hudEnabled ? "<br>" : "")}<font class='fontSize-ml stratum-light-mono' color='{moreHudTertiaryColor}'>{((playerButtons & PlayerButtons.Moveleft) != 0 ? "A" : "_")} " +
                                                 $"{((playerButtons & PlayerButtons.Forward) != 0 ? "W" : "_")} " +
                                                 $"{((playerButtons & PlayerButtons.Moveright) != 0 ? "D" : "_")} " +
                                                 $"{((playerButtons & PlayerButtons.Back) != 0 ? "S" : "_")} " +
-                                                $"{((playerButtons & PlayerButtons.Jump) != 0 || playerTimer.MovementService!.OldJumpPressed ? "J" : "_")} " +
+                                                $"{((playerButtons & PlayerButtons.Jump) != 0 ? "J" : "_")} " +
                                                 $"{((playerButtons & PlayerButtons.Duck) != 0 ? "C" : "_")}";
 
                         if (!startzoneJumping && playerTimers[player.Slot].inStartzone)
                         {
-                            if((playerButtons & PlayerButtons.Jump) != 0 || playerTimer.MovementService!.OldJumpPressed)
+                            if((playerButtons & PlayerButtons.Jump) != 0)
                             {
                                 player!.Pawn.Value!.AbsVelocity.Z = 0f;
                             }
                         }
 
-                        if (playerTimer.MovementService!.OldJumpPressed == true) playerTimer.MovementService.OldJumpPressed = false;
-
+                        string trackedTimesHud = GetTrackedTimesHud(player);
                         string hudContent = (hudEnabled ? timerLine +
-                                            (VelocityHudEnabled ? veloLine : "") +
-                                            (StrafeHudEnabled && !playerTimer.IsReplaying ? syncLine : "") +
-                                            infoLine : "") +
+                                            (showMoreHud && VelocityHudEnabled ? veloLine : "") +
+                                            (showMoreHud && StrafeHudEnabled && !playerTimer.IsReplaying ? syncLine : "") +
+                                            (showMoreHud ? infoLine : "") : "") +
                                             (keyEnabled && !playerTimer.IsReplaying ? keysLineNoHtml : "") +
                                             ((playerTimer.IsTester && !playerTimer.IsReplaying) ? $"{(!keyEnabled ? "<br>" : "")}" + playerTimer.TesterBigGif : "") +
                                             ((playerTimer.IsVip && !playerTimer.IsTester && !playerTimer.IsReplaying) ? $"{(!keyEnabled ? "<br><br>" : "")}" + $"<br><img src='https://files.catbox.moe/{playerTimer.VipBigGif}.gif'><br>" : "") +
-                                            ((playerTimer.IsReplaying && playerTimer.VipReplayGif != "x") ? playerTimer.VipReplayGif : "");
+                                            ((playerTimer.IsReplaying && playerTimer.VipReplayGif != "x") ? playerTimer.VipReplayGif : "") +
+                                            trackedTimesHud;
 
-                        if (hudEnabled || keyEnabled)
+                        if (hudEnabled && !showMoreHud)
+                        {
+                            player.PrintToCenter(compactTimerLine);
+                        }
+                        else if (!string.IsNullOrEmpty(hudContent))
                         {
                             player.PrintToCenterHtml(hudContent);
                         }
@@ -177,8 +214,9 @@ namespace SharpTimer
                             CheckPlayerCoords(player, playerSpeed);
                         }
 
-                        if (jumpStatsEnabled == true) OnJumpStatTick(player, playerSpeed, player.Pawn?.Value!.CBodyComponent?.SceneNode!.AbsOrigin!, player.PlayerPawn?.Value.EyeAngles!, playerButtons);
-                        if (StrafeHudEnabled == true) OnSyncTick(player, playerButtons, player.PlayerPawn?.Value.EyeAngles!);
+                        var playerEyeAngles = GetPawnEyeAngles(player.PlayerPawn?.Value);
+                        if (jumpStatsEnabled == true) OnJumpStatTick(player, playerSpeed, player.Pawn?.Value!.CBodyComponent?.SceneNode!.AbsOrigin!, playerEyeAngles, playerButtons);
+                        if (StrafeHudEnabled == true) OnSyncTick(player, playerButtons, playerEyeAngles);
                         
 
                         if (forcePlayerSpeedEnabled == true)
@@ -353,20 +391,47 @@ namespace SharpTimer
                     string formattedPlayerVel = Math.Round(use2DSpeed ? playerSpeed.Length2D()
                                                                         : playerSpeed.Length())
                                                                         .ToString("0000");
+                    int playerVel = int.Parse(formattedPlayerVel);
+                    string secondaryHUDcolorDynamic = "LimeGreen";
+                    int[] velocityThresholds = { 349, 699, 1049, 1399, 1749, 2099, 2449, 2799, 3149, 3499 };
+                    string[] hudColors = { "LimeGreen", "Lime", "GreenYellow", "Yellow", "Gold", "Orange", "DarkOrange", "Tomato", "OrangeRed", "Red", "Crimson" };
+
+                    for (int i = 0; i < velocityThresholds.Length; i++)
+                    {
+                        if (playerVel < velocityThresholds[i])
+                        {
+                            secondaryHUDcolorDynamic = hudColors[i];
+                            break;
+                        }
+                    }
+
+                    string playerVelColor = useDynamicColor ? secondaryHUDcolorDynamic : secondaryHUDcolor;
                     string formattedPlayerPre = Math.Round(ParseVector(playerTimer.PreSpeed ?? "0 0 0").Length2D()).ToString("000");
                     string playerTime = FormatTime(timerTicks);
                     string playerBonusTime = FormatTime(playerTimer.BonusTimerTicks);
+                    bool showMoreHud = playerTimers.TryGetValue(player.Slot, out var viewerTimer) && viewerTimer.ShowMoreHud;
+                    string moreHudPrimaryColor = viewerTimer != null ? GetMoreHudPrimaryColor(viewerTimer) : primaryHUDcolor;
+                    string moreHudSecondaryColor = viewerTimer != null ? GetMoreHudSecondaryColor(viewerTimer) : secondaryHUDcolor;
+                    string moreHudTertiaryColor = viewerTimer != null ? GetMoreHudTertiaryColor(viewerTimer) : tertiaryHUDcolor;
+                    string compactTimerLine = BuildCompactTimerTextPlain(
+                        isBonusTimerRunning ? playerBonusTime : isTimerRunning ? playerTime : FormatTime(0),
+                        GetCompactRunProgress(playerTimer),
+                        formattedPlayerVel);
                     string timerLine = isBonusTimerRunning
-                                        ? $" <font class='fontSize-s stratum-bold-italic' color='{tertiaryHUDcolor}'>Bonus #{playerTimer.BonusStage} Timer:</font> <font class='fontSize-l horizontal-center' color='{primaryHUDcolor}'>{playerBonusTime}</font> <br>"
+                                        ? showMoreHud
+                                            ? $" <font class='fontSize-s stratum-bold-italic' color='{moreHudTertiaryColor}'>Bonus #{playerTimer.BonusStage} Timer:</font> <font class='fontSize-l horizontal-center' color='{moreHudPrimaryColor}'>{playerBonusTime}</font> <br>"
+                                            : string.Empty
                                         : isTimerRunning
-                                            ? $" <font class='fontSize-s stratum-bold-italic' color='{tertiaryHUDcolor}'>Timer: </font><font class='fontSize-l horizontal-center' color='{primaryHUDcolor}'>{playerTime}</font> <font color='gray' class='fontSize-s stratum-bold-italic'>({GetPlayerPlacement(target)})</font>{((playerTimer.CurrentMapStage != 0 && useStageTriggers == true) ? $" <font color='gray' class='fontSize-s stratum-bold-italic'> {playerTimer.CurrentMapStage}/{stageTriggerCount}</font>" : "")} <br>"
+                                            ? showMoreHud
+                                                ? $" <font class='fontSize-s stratum-bold-italic' color='{moreHudTertiaryColor}'>Timer: </font><font class='fontSize-l horizontal-center' color='{moreHudPrimaryColor}'>{playerTime}</font> <font color='gray' class='fontSize-s stratum-bold-italic'>({GetPlayerPlacement(target)})</font>{((playerTimer.CurrentMapStage != 0 && useStageTriggers == true) ? $" <font color='gray' class='fontSize-s stratum-bold-italic'> {playerTimer.CurrentMapStage}/{stageTriggerCount}</font>" : "")} <br>"
+                                                : string.Empty
                                             : playerTimer.IsReplaying
                                                 ? $" <font class='horizontal-center' color='red'>◉ REPLAY {FormatTime(playerReplays[target.Slot].CurrentPlaybackFrame)}</font> <br>"
                                                 : "";
 
-                    string veloLine = $" {(playerTimer.IsTester ? playerTimer.TesterSmolGif : "")}<font class='fontSize-s stratum-bold-italic' color='{tertiaryHUDcolor}'>Speed:</font> {(playerTimer.IsReplaying ? "<font class=''" : "<font class='fontSize-l horizontal-center'")} color='{secondaryHUDcolor}'>{formattedPlayerVel}</font><font class='fontSize-s stratum-bold-italic' color='{tertiaryHUDcolor}'> u/s</font> <font class='fontSize-s stratum-bold-italic' color='gray'>({formattedPlayerPre} u/s)</font>{(playerTimer.IsTester ? playerTimer.TesterSmolGif : "")} <br>";
+                    string veloLine = $" {(playerTimer.IsTester ? playerTimer.TesterSmolGif : "")}<font class='fontSize-s stratum-bold-italic' color='{moreHudTertiaryColor}'>Speed:</font> {(playerTimer.IsReplaying ? "<font class=''" : "<font class='fontSize-l horizontal-center'")} color='{moreHudSecondaryColor}'>{formattedPlayerVel}</font><font class='fontSize-s stratum-bold-italic' color='{moreHudTertiaryColor}'> u/s</font> <font class='fontSize-s stratum-bold-italic' color='gray'>({formattedPlayerPre} u/s)</font>{(playerTimer.IsTester ? playerTimer.TesterSmolGif : "")} <br>";
 
-                    string syncLine = $"<font class='fontSize-s stratum-bold-italic' color='{tertiaryHUDcolor}'>Sync:</font> <font class='fontSize-l horizontal-center color='{secondaryHUDcolor}'>{playerTimer.Sync}%</font> <br>";
+                    string syncLine = $"<font class='fontSize-s stratum-bold-italic' color='{moreHudTertiaryColor}'>Sync:</font> <font class='fontSize-l horizontal-center color='{moreHudSecondaryColor}'>{playerTimer.Sync}%</font> <br>";
 
                     string infoLine = "";
                     if (playerTimer.CurrentZoneInfo.InBonusStartZone)
@@ -378,25 +443,29 @@ namespace SharpTimer
                         infoLine = GetMainMapInfoLine(playerTimer);
                     }
 
-                    string keysLineNoHtml = $"{(hudEnabled ? "<br>" : "")}<font class='fontSize-ml stratum-bold-mono' color='{tertiaryHUDcolor}'>{((playerButtons & PlayerButtons.Moveleft) != 0 ? "A" : "_")} " +
+                    string keysLineNoHtml = $"{(hudEnabled ? "<br>" : "")}<font class='fontSize-ml stratum-bold-mono' color='{moreHudTertiaryColor}'>{((playerButtons & PlayerButtons.Moveleft) != 0 ? "A" : "_")} " +
                                             $"{((playerButtons & PlayerButtons.Forward) != 0 ? "W" : "_")} " +
                                             $"{((playerButtons & PlayerButtons.Moveright) != 0 ? "D" : "_")} " +
                                             $"{((playerButtons & PlayerButtons.Back) != 0 ? "S" : "_")} " +
-                                            $"{((playerButtons & PlayerButtons.Jump) != 0 || playerTimer.MovementService!.OldJumpPressed ? "J" : "_")} " +
+                                            $"{((playerButtons & PlayerButtons.Jump) != 0 ? "J" : "_")} " +
                                             $"{((playerButtons & PlayerButtons.Duck) != 0 ? "C" : "_")}";
 
-                    if (playerTimer.MovementService!.OldJumpPressed == true) playerTimer.MovementService.OldJumpPressed = false;
-
+                    string trackedTimesHud = GetTrackedTimesHud(player);
                     string hudContent = (hudEnabled ? timerLine +
-                                        (VelocityHudEnabled ? veloLine : "") +
-                                        (StrafeHudEnabled && !playerTimer.IsReplaying ? syncLine : "") +
-                                        infoLine : "") +
+                                        (showMoreHud && VelocityHudEnabled ? veloLine : "") +
+                                        (showMoreHud && StrafeHudEnabled && !playerTimer.IsReplaying ? syncLine : "") +
+                                        (showMoreHud ? infoLine : "") : "") +
                                         (keyEnabled && !playerTimer.IsReplaying ? keysLineNoHtml : "") +
                                         ((playerTimer.IsTester && !playerTimer.IsReplaying) ? playerTimer.TesterBigGif : "") +
                                         ((playerTimer.IsVip && !playerTimer.IsTester && !playerTimer.IsReplaying) ? $"<br><img src='https://files.catbox.moe/{playerTimer.VipBigGif}.gif'><br>" : "") +
-                                        ((playerTimer.IsReplaying && playerTimer.VipReplayGif != "x") ? playerTimer.VipReplayGif : "");
+                                        ((playerTimer.IsReplaying && playerTimer.VipReplayGif != "x") ? playerTimer.VipReplayGif : "") +
+                                        trackedTimesHud;
 
-                    if (hudEnabled || keyEnabled)
+                    if (hudEnabled && !showMoreHud)
+                    {
+                        player.PrintToCenter(compactTimerLine);
+                    }
+                    else if (!string.IsNullOrEmpty(hudContent))
                     {
                         player.PrintToCenterHtml(hudContent);
                     }
@@ -406,6 +475,60 @@ namespace SharpTimer
             {
                 if (ex.Message != "Invalid game event") SharpTimerError($"Error in SpectatorOnTick: {ex.Message}");
             }
+        }
+
+        private string GetTrackedTimesHud(CCSPlayerController viewer)
+        {
+            if (!playerTimers.TryGetValue(viewer.Slot, out var viewerTimer) || viewerTimer.TrackedTimeTargetSlot < 0)
+                return string.Empty;
+
+            if (!TryGetTrackedTimeTarget(viewerTimer.TrackedTimeTargetSlot, out var target, out var targetTimer))
+            {
+                viewerTimer.TrackedTimeTargetSlot = -1;
+                return string.Empty;
+            }
+
+            var trackedRun = GetTrackedRunSummary(targetTimer);
+            var trackedPb = GetTrackedPbSummary(targetTimer);
+            var trackedProgress = GetTrackedProgressSummary(targetTimer);
+
+            var progressLine = string.IsNullOrEmpty(trackedProgress)
+                ? string.Empty
+                : $"<font class='fontSize-s stratum-bold-italic' color='gray'>{trackedProgress}</font><br>";
+
+            string moreHudPrimaryColor = GetMoreHudPrimaryColor(viewerTimer);
+            string moreHudTertiaryColor = GetMoreHudTertiaryColor(viewerTimer);
+
+            return
+                "<br>" +
+                $"<font class='fontSize-s stratum-bold-italic' color='{moreHudTertiaryColor}'>Tracking:</font> " +
+                $"<font class='fontSize-s stratum-bold-italic' color='{moreHudPrimaryColor}'>{target.PlayerName}</font><br>" +
+                $"<font class='fontSize-s stratum-bold-italic' color='{moreHudTertiaryColor}'>Run:</font> " +
+                $"<font class='fontSize-l horizontal-center' color='{moreHudPrimaryColor}'>{trackedRun}</font><br>" +
+                $"<font class='fontSize-s stratum-bold-italic' color='{moreHudTertiaryColor}'>PB:</font> " +
+                $"<font class='fontSize-s stratum-bold-italic' color='gray'>{trackedPb}</font><br>" +
+                progressLine;
+        }
+
+        private string BuildCompactTimerTextPlain(string timeText, string progressText, string speedText)
+        {
+            return string.IsNullOrEmpty(progressText)
+                ? $"{timeText} | {speedText} u/s"
+                : $"{timeText} | {speedText} u/s | {progressText}";
+        }
+
+        private string GetCompactRunProgress(PlayerTimerInfo playerTimer)
+        {
+            if (playerTimer.IsBonusTimerRunning)
+                return $"B{playerTimer.BonusStage}";
+
+            if (useStageTriggers && stageTriggerCount > 0)
+            {
+                var currentStage = Math.Max(playerTimer.CurrentMapStage, 0);
+                return $"{currentStage}/{stageTriggerCount}";
+            }
+
+            return string.Empty;
         }
     }
 }

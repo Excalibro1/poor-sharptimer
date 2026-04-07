@@ -21,6 +21,7 @@ using CounterStrikeSharp.API.Modules.Commands;
 using CounterStrikeSharp.API.Modules.Utils;
 using CounterStrikeSharp.API.Modules.Memory;
 using CounterStrikeSharp.API.Modules.Admin;
+using CounterStrikeSharp.API.Modules.Menu;
 
 namespace SharpTimer
 {
@@ -379,6 +380,89 @@ namespace SharpTimer
 
         }
 
+        [ConsoleCommand("css_more", "Toggles the expanded timer HUD")]
+        [CommandHelper(whoCanExecute: CommandUsage.CLIENT_ONLY)]
+        public void MoreHudCommand(CCSPlayerController? player, CommandInfo command)
+        {
+            if (!IsAllowedPlayer(player))
+            {
+                if (!IsAllowedSpectator(player))
+                    return;
+            }
+
+            var playerName = player!.PlayerName;
+            var playerSlot = player.Slot;
+
+            SharpTimerDebug($"{playerName} calling css_more...");
+
+            if (CommandCooldown(player))
+                return;
+
+            playerTimers[playerSlot].TicksSinceLastCmd = 0;
+            playerTimers[playerSlot].ShowMoreHud = !playerTimers[playerSlot].ShowMoreHud;
+
+            if (playerTimers[playerSlot].ShowMoreHud)
+                PrintToChat(player, $" {Localizer["prefix"]} HUD detail: {ChatColors.Green}MORE");
+            else
+                PrintToChat(player, $" {Localizer["prefix"]} HUD detail: {ChatColors.Red}MINIMAL");
+        }
+
+        [ConsoleCommand("css_morecolor", "Sets per-player colors for the expanded HUD")]
+        [ConsoleCommand("css_morecolors", "Sets per-player colors for the expanded HUD")]
+        [ConsoleCommand("css_hudcolor", "Sets per-player colors for the expanded HUD")]
+        [CommandHelper(whoCanExecute: CommandUsage.CLIENT_ONLY)]
+        public void MoreHudColorCommand(CCSPlayerController? player, CommandInfo command)
+        {
+            if (!IsAllowedPlayer(player))
+            {
+                if (!IsAllowedSpectator(player))
+                    return;
+            }
+
+            var playerName = player!.PlayerName;
+            var playerSlot = player.Slot;
+
+            SharpTimerDebug($"{playerName} calling css_morecolor...");
+
+            if (CommandCooldown(player))
+                return;
+
+            playerTimers[playerSlot].TicksSinceLastCmd = 0;
+
+            string primaryArg = command.ArgByIndex(1).Trim();
+            string secondaryArg = command.ArgByIndex(2).Trim();
+            string tertiaryArg = command.ArgByIndex(3).Trim();
+
+            if (string.IsNullOrWhiteSpace(primaryArg))
+            {
+                PrintToChat(player, $" {Localizer["prefix"]} Usage: {ChatColors.White}!morecolor <primary> <secondary> <tertiary>");
+                PrintToChat(player, $" {Localizer["prefix"]} Example: {ChatColors.White}!morecolor green orange white");
+                PrintToChat(player, $" {Localizer["prefix"]} Use {ChatColors.White}!morecolor reset{ChatColors.Default} to restore defaults");
+                return;
+            }
+
+            if (primaryArg.Equals("reset", StringComparison.OrdinalIgnoreCase))
+            {
+                playerTimers[playerSlot].MoreHudPrimaryColor = null;
+                playerTimers[playerSlot].MoreHudSecondaryColor = null;
+                playerTimers[playerSlot].MoreHudTertiaryColor = null;
+                PrintToChat(player, $" {Localizer["prefix"]} Expanded HUD colors reset to defaults");
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(secondaryArg) || string.IsNullOrWhiteSpace(tertiaryArg))
+            {
+                PrintToChat(player, $" {Localizer["prefix"]} Usage: {ChatColors.White}!morecolor <primary> <secondary> <tertiary>");
+                return;
+            }
+
+            playerTimers[playerSlot].MoreHudPrimaryColor = primaryArg;
+            playerTimers[playerSlot].MoreHudSecondaryColor = secondaryArg;
+            playerTimers[playerSlot].MoreHudTertiaryColor = tertiaryArg;
+
+            PrintToChat(player, $" {Localizer["prefix"]} Expanded HUD colors set to {ChatColors.White}{primaryArg}{ChatColors.Default}, {ChatColors.White}{secondaryArg}{ChatColors.Default}, {ChatColors.White}{tertiaryArg}");
+        }
+
         [ConsoleCommand("css_sounds", "Toggles Sounds")]
         [CommandHelper(whoCanExecute: CommandUsage.CLIENT_ONLY)]
         public void SoundsSwitchCommand(CCSPlayerController? player, CommandInfo command)
@@ -531,6 +615,214 @@ namespace SharpTimer
             playerTimers[player.Slot].TicksSinceLastCmd = 0;
 
             _ = Task.Run(async () => await PrintTop10PlayerPoints(player));
+        }
+
+        [ConsoleCommand("css_times", "Shows live times for players on the server")]
+        [CommandHelper(whoCanExecute: CommandUsage.CLIENT_ONLY)]
+        public void TimesCommand(CCSPlayerController? player, CommandInfo command)
+        {
+            if (!IsAllowedClient(player))
+                return;
+
+            var playerName = player!.PlayerName;
+
+            SharpTimerDebug($"{playerName} calling css_times...");
+
+            if (CommandCooldown(player))
+                return;
+
+            playerTimers[player.Slot].TicksSinceLastCmd = 0;
+
+            OpenTimesMenu(player);
+        }
+
+        [ConsoleCommand("css_timesoff", "Stops tracking a player's live time")]
+        [CommandHelper(whoCanExecute: CommandUsage.CLIENT_ONLY)]
+        public void TimesOffCommand(CCSPlayerController? player, CommandInfo command)
+        {
+            if (!IsAllowedClient(player))
+                return;
+
+            playerTimers[player!.Slot].TicksSinceLastCmd = 0;
+            playerTimers[player.Slot].TrackedTimeTargetSlot = -1;
+            PrintToChat(player, $" {Localizer["prefix"]} Live times tracker disabled.");
+        }
+
+        private void OpenTimesMenu(CCSPlayerController player)
+        {
+            if (!IsAllowedClient(player))
+                return;
+
+            var menu = new ChatMenu("[TIMES] Select a player");
+            var viewerTimer = playerTimers[player.Slot];
+
+            if (viewerTimer.TrackedTimeTargetSlot >= 0)
+            {
+                menu.AddMenuOption("Stop live tracking", (menuPlayer, option) =>
+                {
+                    if (!IsAllowedClient(menuPlayer))
+                        return;
+
+                    playerTimers[menuPlayer!.Slot].TrackedTimeTargetSlot = -1;
+                    PrintToChat(menuPlayer, $" {Localizer["prefix"]} Live times tracker disabled.");
+                    OpenTimesMenu(menuPlayer);
+                });
+            }
+
+            var candidates = connectedPlayers.Values
+                .Where(target => IsAllowedClient(target) && !target.IsBot)
+                .OrderByDescending(target =>
+                    playerTimers.TryGetValue(target.Slot, out var timer) &&
+                    (timer.IsTimerRunning || timer.IsBonusTimerRunning))
+                .ThenBy(target => target.PlayerName, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            if (candidates.Count == 0)
+            {
+                PrintToChat(player, $" {Localizer["prefix"]} No players are available to track right now.");
+                return;
+            }
+
+            foreach (var target in candidates)
+            {
+                var targetSlot = target.Slot;
+                menu.AddMenuOption(BuildTimesMenuLabel(target), (menuPlayer, option) =>
+                {
+                    if (!IsAllowedClient(menuPlayer))
+                        return;
+
+                    OpenTrackedTimesMenu(menuPlayer!, targetSlot);
+                });
+            }
+
+            MenuManager.OpenChatMenu(player, menu);
+        }
+
+        private void OpenTrackedTimesMenu(CCSPlayerController player, int targetSlot)
+        {
+            if (!TryGetTrackedTimeTarget(targetSlot, out var target, out var targetTimer))
+            {
+                PrintToChat(player, $" {Localizer["prefix"]} That player is no longer available.");
+                OpenTimesMenu(player);
+                return;
+            }
+
+            playerTimers[player.Slot].TrackedTimeTargetSlot = targetSlot;
+
+            PrintTrackedTimesSnapshot(player, target, targetTimer);
+
+            var menu = new ChatMenu($"[TIMES] {target.PlayerName}");
+            menu.AddMenuOption("Refresh snapshot", (menuPlayer, option) =>
+            {
+                if (!IsAllowedClient(menuPlayer))
+                    return;
+
+                OpenTrackedTimesMenu(menuPlayer!, targetSlot);
+            });
+            menu.AddMenuOption("Back to player list", (menuPlayer, option) =>
+            {
+                if (!IsAllowedClient(menuPlayer))
+                    return;
+
+                OpenTimesMenu(menuPlayer!);
+            });
+            menu.AddMenuOption("Stop live tracking", (menuPlayer, option) =>
+            {
+                if (!IsAllowedClient(menuPlayer))
+                    return;
+
+                playerTimers[menuPlayer!.Slot].TrackedTimeTargetSlot = -1;
+                PrintToChat(menuPlayer, $" {Localizer["prefix"]} Live times tracker disabled.");
+            });
+
+            MenuManager.OpenChatMenu(player, menu);
+        }
+
+        private bool TryGetTrackedTimeTarget(int targetSlot, out CCSPlayerController target, out PlayerTimerInfo targetTimer)
+        {
+            target = null!;
+            targetTimer = null!;
+
+            if (!connectedPlayers.TryGetValue(targetSlot, out var connectedTarget) || !IsAllowedClient(connectedTarget))
+                return false;
+
+            if (!playerTimers.TryGetValue(targetSlot, out var connectedTargetTimer))
+                return false;
+
+            target = connectedTarget;
+            targetTimer = connectedTargetTimer;
+            return true;
+        }
+
+        private string BuildTimesMenuLabel(CCSPlayerController target)
+        {
+            if (!playerTimers.TryGetValue(target.Slot, out var targetTimer))
+                return $"{target.PlayerName} | unavailable";
+
+            var runSummary = GetTrackedRunSummary(targetTimer);
+            var progressSummary = GetTrackedProgressSummary(targetTimer);
+
+            return string.IsNullOrEmpty(progressSummary)
+                ? $"{target.PlayerName} | {runSummary}"
+                : $"{target.PlayerName} | {runSummary} | {progressSummary}";
+        }
+
+        private void PrintTrackedTimesSnapshot(CCSPlayerController viewer, CCSPlayerController target, PlayerTimerInfo targetTimer)
+        {
+            var currentRun = GetTrackedRunSummary(targetTimer);
+            var pb = GetTrackedPbSummary(targetTimer);
+            var progress = GetTrackedProgressSummary(targetTimer);
+            var style = enableStyles ? GetNamedStyle(targetTimer.currentStyle) : "Normal";
+
+            PrintToChat(viewer, $" {Localizer["prefix"]} Tracking {ChatColors.Lime}{target.PlayerName}{ChatColors.Default}");
+            PrintToChat(viewer, $" {Localizer["prefix"]} Current run: {ChatColors.Lime}{currentRun}{ChatColors.Default}");
+            PrintToChat(viewer, $" {Localizer["prefix"]} Best time: {ChatColors.Lime}{pb}{ChatColors.Default}");
+            PrintToChat(viewer, $" {Localizer["prefix"]} Style: {ChatColors.Lime}{style}{ChatColors.Default}");
+
+            if (!string.IsNullOrEmpty(progress))
+                PrintToChat(viewer, $" {Localizer["prefix"]} Progress: {ChatColors.Lime}{progress}{ChatColors.Default}");
+
+            PrintToChat(viewer, $" {Localizer["prefix"]} A live tracker panel is now shown on your HUD. Use {ChatColors.Lime}!timesoff{ChatColors.Default} to stop it.");
+        }
+
+        private string GetTrackedRunSummary(PlayerTimerInfo targetTimer)
+        {
+            if (targetTimer.IsBonusTimerRunning)
+                return $"Bonus #{targetTimer.BonusStage} {FormatTime(targetTimer.BonusTimerTicks)}";
+
+            if (targetTimer.IsTimerRunning)
+                return FormatTime(targetTimer.TimerTicks);
+
+            return "Not running";
+        }
+
+        private string GetTrackedProgressSummary(PlayerTimerInfo targetTimer)
+        {
+            List<string> progress = [];
+
+            if (useStageTriggers && stageTriggerCount > 0)
+                progress.Add($"Stage {Math.Max(targetTimer.CurrentMapStage, 0)}/{stageTriggerCount}");
+
+            if (useCheckpointTriggers && cpTriggerCount > 0)
+                progress.Add($"CP {Math.Max(targetTimer.CurrentMapCheckpoint, 0)}/{cpTriggerCount}");
+
+            if (targetTimer.IsBonusTimerRunning)
+                progress.Add($"Bonus #{targetTimer.BonusStage}");
+
+            return string.Join(" | ", progress);
+        }
+
+        private string GetTrackedPbSummary(PlayerTimerInfo targetTimer)
+        {
+            var cachedPb = string.IsNullOrWhiteSpace(targetTimer.CachedPB)
+                ? "Unranked"
+                : targetTimer.CachedPB.Trim();
+
+            var cachedPlacement = string.IsNullOrWhiteSpace(targetTimer.CachedMapPlacement)
+                ? string.Empty
+                : $" {targetTimer.CachedMapPlacement}";
+
+            return $"{cachedPb}{cachedPlacement}".Trim();
         }
 
         [ConsoleCommand("css_topbonus", "Prints top players of this map bonus")]
@@ -820,7 +1112,7 @@ namespace SharpTimer
                         }
                         else
                         {
-                            player.PlayerPawn.Value!.Teleport(bonusRespawnPoses[1]!, new QAngle(player.PlayerPawn.Value.EyeAngles.X, player.PlayerPawn.Value.EyeAngles.Y, player.PlayerPawn.Value.EyeAngles.Z) ?? new QAngle(0, 0, 0), new Vector(0, 0, 0));
+                            player.PlayerPawn.Value!.Teleport(bonusRespawnPoses[1]!, GetPawnEyeAngles(player.PlayerPawn.Value), new Vector(0, 0, 0));
                         }
                         SharpTimerDebug($"{player.PlayerName} css_rb {1} to {bonusRespawnPoses[1]}");
                     }
@@ -861,7 +1153,7 @@ namespace SharpTimer
                     }
                     else
                     {
-                        player.PlayerPawn.Value!.Teleport(bonusRespawnPoses[bonusX]!, new QAngle(player.PlayerPawn.Value.EyeAngles.X, player.PlayerPawn.Value.EyeAngles.Y, player.PlayerPawn.Value.EyeAngles.Z) ?? new QAngle(0, 0, 0), new Vector(0, 0, 0));
+                        player.PlayerPawn.Value!.Teleport(bonusRespawnPoses[bonusX]!, GetPawnEyeAngles(player.PlayerPawn.Value), new Vector(0, 0, 0));
                     }
                     SharpTimerDebug($"{player.PlayerName} css_rb {bonusX} to {bonusRespawnPoses[bonusX]}");
                 }
@@ -910,7 +1202,7 @@ namespace SharpTimer
 
             // Get the player's current position and rotation
             Vector currentPosition = player.Pawn.Value!.CBodyComponent?.SceneNode?.AbsOrigin ?? new Vector(0, 0, 0);
-            QAngle currentRotation = player.PlayerPawn.Value!.EyeAngles ?? new QAngle(0, 0, 0);
+            QAngle currentRotation = GetPawnEyeAngles(player.PlayerPawn.Value);
 
             if (useTriggers == true)
             {
@@ -994,7 +1286,7 @@ namespace SharpTimer
 
                 if (stageTriggerPoses.TryGetValue(stageX, out Vector? stagePos) && stagePos != null)
                 {
-                    player.PlayerPawn.Value!.Teleport(stagePos, stageTriggerAngs[stageX] ?? player.PlayerPawn.Value.EyeAngles, new Vector(0, 0, 0));
+                    player.PlayerPawn.Value!.Teleport(stagePos, stageTriggerAngs[stageX] ?? GetPawnEyeAngles(player.PlayerPawn.Value), new Vector(0, 0, 0));
                     SharpTimerDebug($"{player.PlayerName} css_stage {stageX} to {stagePos}");
                 }
                 else
@@ -1303,7 +1595,7 @@ namespace SharpTimer
                         }
                         else
                         {
-                            player.PlayerPawn.Value!.Teleport(currentRespawnPos, player.PlayerPawn.Value.EyeAngles ?? new QAngle(0, 0, 0), new Vector(0, 0, 0));
+                            player.PlayerPawn.Value!.Teleport(currentRespawnPos, GetPawnEyeAngles(player.PlayerPawn.Value), new Vector(0, 0, 0));
                         }
                         SharpTimerDebug($"{player.PlayerName} css_r to {currentRespawnPos}");
                     }
@@ -1323,7 +1615,7 @@ namespace SharpTimer
                 {
                     if (currentEndPos != null)
                     {
-                        player.PlayerPawn.Value!.Teleport(currentEndPos, player.PlayerPawn.Value.EyeAngles ?? new QAngle(0, 0, 0), new Vector(0, 0, 0));
+                        player.PlayerPawn.Value!.Teleport(currentEndPos, GetPawnEyeAngles(player.PlayerPawn.Value), new Vector(0, 0, 0));
                     }
                     else
                     {
@@ -1381,7 +1673,7 @@ namespace SharpTimer
                 if (stageTriggerPoses.TryGetValue(currStage, out Vector? stagePos) && stagePos != null)
                 {
                     if (jumpStatsEnabled) InvalidateJS(player.Slot);
-                    player.PlayerPawn.Value!.Teleport(stagePos, stageTriggerAngs[currStage] ?? player.PlayerPawn.Value.EyeAngles, new Vector(0, 0, 0));
+                    player.PlayerPawn.Value!.Teleport(stagePos, stageTriggerAngs[currStage] ?? GetPawnEyeAngles(player.PlayerPawn.Value), new Vector(0, 0, 0));
                     SharpTimerDebug($"{player.PlayerName} css_rs {player.PlayerName}");
                 }
                 else
@@ -1528,7 +1820,7 @@ namespace SharpTimer
                 {
                     if (jumpStatsEnabled) InvalidateJS(player.Slot);
                     player.PlayerPawn.Value!.Teleport(foundPlayer.Pawn.Value!.CBodyComponent?.SceneNode?.AbsOrigin ?? new Vector(0, 0, 0),
-                        foundPlayer.PlayerPawn.Value!.EyeAngles ?? new QAngle(0, 0, 0), new Vector(0, 0, 0));
+                        GetPawnEyeAngles(foundPlayer.PlayerPawn.Value), new Vector(0, 0, 0));
                     SharpTimerDebug($"{player.PlayerName} css_goto to {foundPlayer.Pawn.Value.CBodyComponent?.SceneNode?.AbsOrigin ?? new Vector(0, 0, 0)}");
                 }
             }
@@ -1572,7 +1864,7 @@ namespace SharpTimer
             // Get the player's current position and rotation
             Vector currentPosition = player.Pawn.Value.CBodyComponent?.SceneNode?.AbsOrigin ?? new Vector(0, 0, 0);
             Vector currentSpeed = player.PlayerPawn.Value!.AbsVelocity ?? new Vector(0, 0, 0);
-            QAngle currentRotation = player.PlayerPawn.Value.EyeAngles ?? new QAngle(0, 0, 0);
+            QAngle currentRotation = GetPawnEyeAngles(player.PlayerPawn.Value);
 
             // Convert position and rotation to strings
             string positionString = $"{currentPosition.X} {currentPosition.Y} {currentPosition.Z}";

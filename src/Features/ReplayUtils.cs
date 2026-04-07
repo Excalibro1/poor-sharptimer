@@ -34,7 +34,7 @@ namespace SharpTimer
                 // Get the player's current position and rotation
                 Vector currentPosition = player.Pawn.Value!.CBodyComponent?.SceneNode?.AbsOrigin ?? new Vector(0, 0, 0);
                 Vector currentSpeed = player.PlayerPawn.Value!.AbsVelocity ?? new Vector(0, 0, 0);
-                QAngle currentRotation = player.PlayerPawn.Value.EyeAngles ?? new QAngle(0, 0, 0);
+                QAngle currentRotation = GetPawnEyeAngles(player.PlayerPawn.Value);
 
                 // Convert position and rotation to strings
                 string positionString = $"{currentPosition.X} {currentPosition.Y} {currentPosition.Z}";
